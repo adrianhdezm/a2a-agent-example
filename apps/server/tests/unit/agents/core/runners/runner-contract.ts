@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
-import { defineTool } from '../../../../../src/agents/core/helpers/tool.helper.ts';
-import type { Runner, TurnAgent } from '../../../../../src/agents/core/models/runner.model.ts';
+import type { AgentSpec, Runner } from '../../../../../src/agents/core/models/runner.model.ts';
 import type { TurnEvent, TurnOutcome, TurnRequest } from '../../../../../src/agents/core/models/turn.model.ts';
 
 /**
@@ -27,19 +25,11 @@ export interface RunnerHarness {
   play: (turns: ScriptedTurn[]) => { runner: Runner; seen: () => SeenTurn[] };
 }
 
-/** The agent every runner runs in the contract: one `lookup` tool. */
-export const contractAgent: TurnAgent = {
+/** The agent every runner runs in the contract: one `lookup` tool, on the `places` MCP server. */
+export const contractAgent: AgentSpec = {
   instructions: () => 'You look things up.',
-  tools: [
-    defineTool({
-      name: 'lookup',
-      description: 'Looks a place up.',
-      input: z.object({ place: z.string() }),
-      run: ({ place }) => Promise.resolve(`${place}: sunny`)
-    })
-  ],
-  maxSteps: 4,
-  toolsUrl: (contextId) => `http://127.0.0.1:41241/agents/test/mcp/${contextId}`
+  mcpServers: [{ name: 'places', url: 'http://127.0.0.1:41241/mcp/places', tools: ['lookup'] }],
+  maxSteps: 4
 };
 
 export function request(prompt: string, sessionId?: string, abortController = new AbortController()): TurnRequest {

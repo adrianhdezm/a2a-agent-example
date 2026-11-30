@@ -28,7 +28,7 @@ function claudeMessages(turn: ScriptedTurn, session: string): SDKMessage[] {
   const call = {
     type: 'assistant',
     session_id: session,
-    message: { content: [{ type: 'tool_use', id: 'toolu_01', name: 'mcp__agent__lookup', input: turn.input }] }
+    message: { content: [{ type: 'tool_use', id: 'toolu_01', name: 'mcp__places__lookup', input: turn.input }] }
   } as unknown as SDKMessage;
   return [start, call, structuredResult({ outcome: 'completed', text: turn.text })];
 }
@@ -83,7 +83,7 @@ describe('claude.runner', () => {
   });
 
   describe('claudeOptions', () => {
-    it("gives Claude only the agent's tools, none of the machine's settings, the session to resume, and the step limit", () => {
+    it("connects Claude to the agent's MCP servers over HTTP with the turn's context, allowing only the listed tools", () => {
       const turn = request('Lisbon tomorrow?', sessionId);
 
       const options: Options = claudeOptions(contractAgent, turn);
@@ -93,11 +93,11 @@ describe('claude.runner', () => {
         resume: sessionId,
         abortController: turn.abortController,
         tools: [],
-        allowedTools: ['mcp__agent__lookup'],
+        allowedTools: ['mcp__places__lookup'],
         settingSources: [],
-        maxTurns: 4
+        maxTurns: 4,
+        mcpServers: { places: { type: 'http', url: 'http://127.0.0.1:41241/mcp/places', headers: { 'x-a2a-context-id': 'context-1' } } }
       });
-      expect(Object.keys(options.mcpServers ?? {})).toEqual(['agent']);
       expect(options.env).toBeUndefined();
       expect(options.model).toBeUndefined();
     });

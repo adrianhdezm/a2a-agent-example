@@ -1,8 +1,8 @@
-import { createSdkMcpServer, query as sdkQuery, tool } from '@anthropic-ai/claude-agent-sdk';
-import type { Options, OutputFormat, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
+import type { McpServerConfig, Options, OutputFormat, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { answerJsonSchema, readAnswer, toolCallProgress } from '../helpers/answer.helper.ts';
-import { runTool } from '../helpers/tool.helper.ts';
-import type { Runner, ToolContext, TurnAgent } from '../models/runner.model.ts';
+import { contextHeader, toolName } from '../helpers/mcp.helper.ts';
+import type { AgentSpec, Runner } from '../models/runner.model.ts';
 import type { TurnEvent, TurnRequest } from '../models/turn.model.ts';
 
 /** The shape of the SDK's `query()` the turn uses, so tests can hand it recorded messages. */
@@ -16,10 +16,6 @@ export interface ClaudeRunnerOptions {
   model?: string;
   query?: ClaudeQuery;
 }
-
-// The in-process MCP server the agent's tools are offered on; Claude sees them as `mcp__agent__<tool>`.
-const serverName = 'agent';
-const toolPrefix = `mcp__${serverName}__`;
 
 const answerFormat: OutputFormat = { type: 'json_schema', schema: answerJsonSchema() };
 
@@ -48,7 +44,7 @@ export function translateClaudeMessage(message: SDKMessage): TurnEvent[] {
       if (block.type !== 'tool_use' || block.name === structuredOutputTool) {
         return [];
       }
-      return [toolCallProgress(block.name.replace(toolPrefix, ''), block.input)];
+      return [toolCallProgress(toolName(block.name), block.input)];
     });
   }
   if (message.type === 'result') {
@@ -59,32 +55,25 @@ export function translateClaudeMessage(message: SDKMessage): TurnEvent[] {
   return [];
 }
 
-/** The agent's tools on an in-process MCP server, each told the turn's context when it runs. */
-function toolServer(agent: TurnAgent, context: ToolContext) {
-  const tools = agent.tools.map((agentTool) =>
-    tool(agentTool.name, agentTool.description, agentTool.input.shape, async (input) => {
-      const result = await runTool(agentTool, input, context);
-      return { content: [{ type: 'text' as const, text: result.text }], ...(result.isError ? { isError: true } : {}) };
-    })
-  );
-  return createSdkMcpServer({ name: serverName, version: '0.1.0', tools });
-}
-
 /**
- * The SDK options for one turn: the agent's own tools only, no built-in ones, none of the machine's settings, and an
- * answer in the structured format.
+ * The SDK options for one turn: the agent's MCP servers, reached over HTTP with the turn's A2A context in a header, and
+ * only the tools the spec lists on them; no built-in tools, none of the machine's settings, and an answer in the
+ * structured format.
  */
-export function claudeOptions(agent: TurnAgent, request: TurnRequest, model?: string): Options {
-  const context = { contextId: request.contextId, signal: request.abortController.signal };
+export function claudeOptions(agent: AgentSpec, request: TurnRequest, model?: string): Options {
+  const headers = { [contextHeader]: request.contextId };
+  const mcpServers = Object.fromEntries(
+    agent.mcpServers.map(({ name, url }): [string, McpServerConfig] => [name, { type: 'http', url, headers }])
+  );
   return {
     ...(model === undefined ? {} : { model }),
     systemPrompt: agent.instructions(new Date()),
     resume: request.sessionId,
     abortController: request.abortController,
-    mcpServers: agent.tools.length === 0 ? {} : { [serverName]: toolServer(agent, context) },
-    // No built-in tools (files, shell, web): the agent works only through its own.
+    mcpServers,
+    // No built-in tools (files, shell, web): the agent works only through its MCP servers' tools, as Claude names them.
     tools: [],
-    allowedTools: agent.tools.map(({ name }) => `${toolPrefix}${name}`),
+    allowedTools: agent.mcpServers.flatMap(({ name, tools }) => tools.map((tool) => `mcp__${name}__${tool}`)),
     // An agent served to others must not pick up the CLAUDE.md files or settings of whatever machine runs it.
     settingSources: [],
     maxTurns: agent.maxSteps,
@@ -92,7 +81,7 @@ export function claudeOptions(agent: TurnAgent, request: TurnRequest, model?: st
   };
 }
 
-/** The Claude Agent SDK as a runner: one `query()` per turn, its tools in this process. */
+/** The Claude Agent SDK as a runner: one `query()` per turn, its tools on the agent's MCP servers. */
 export function claudeRunner({ model, query = sdkQuery }: ClaudeRunnerOptions = {}): Runner {
   return {
     name: 'claude',

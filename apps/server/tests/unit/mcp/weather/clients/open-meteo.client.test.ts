@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OpenMeteoError } from '../../../../../src/agents/weather/models/weather.model.ts';
-import { openMeteoClient } from '../../../../../src/agents/weather/clients/open-meteo.client.ts';
+import { OpenMeteoError } from '../../../../../src/mcp/weather/models/weather.model.ts';
+import { openMeteoClient } from '../../../../../src/mcp/weather/clients/open-meteo.client.ts';
 import { lisbonForecast, lisbonSearch, rateLimited } from '../../../../fixtures/open-meteo.ts';
 
 function answering(body: unknown, status = 200) {

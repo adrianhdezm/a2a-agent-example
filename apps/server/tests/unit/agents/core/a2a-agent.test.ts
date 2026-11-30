@@ -11,7 +11,7 @@ async function* runTurn(): AsyncIterable<never> {
 const runner: Runner = { name: 'fake', runTurn };
 
 const card = { name: 'Test Agent' } as AgentCardBase;
-const spec = { instructions: () => 'You answer.', tools: [], maxSteps: 4 };
+const spec = { instructions: () => 'You answer.', mcpServers: [], maxSteps: 4 };
 const definition = { id: 'test', card, spec, runner, answerArtifact: { name: 'answer', description: 'The answer' } };
 
 describe('createA2aAgent', () => {
@@ -24,14 +24,10 @@ describe('createA2aAgent', () => {
     ]);
   });
 
-  it("mounts the card, the JSON-RPC endpoint and the tools under the agent's id, the handler serving the same card", async () => {
+  it("mounts the card and the JSON-RPC endpoint under the agent's id, the handler serving the same card", async () => {
     const agent = createA2aAgent(definition, 'http://localhost:41241');
 
-    expect(agent.paths).toEqual({
-      card: '/agents/test/.well-known/agent-card.json',
-      jsonRpc: '/agents/test/a2a/jsonrpc',
-      mcp: '/agents/test/mcp'
-    });
+    expect(agent.paths).toEqual({ card: '/agents/test/.well-known/agent-card.json', jsonRpc: '/agents/test/a2a/jsonrpc' });
     expect(await agent.requestHandler.getAgentCard()).toBe(agent.card);
   });
 

@@ -3,7 +3,7 @@ import type { AgentExecutionEvent } from '@a2a-js/sdk/server';
 import { describe, expect, it } from 'vitest';
 import type { TurnEvent, TurnRequest } from '../../../../../src/agents/core/models/turn.model.ts';
 import { TurnAgentExecutor } from '../../../../../src/agents/core/executors/turn-agent.executor.ts';
-import type { Runner, TurnAgent } from '../../../../../src/agents/core/models/runner.model.ts';
+import type { AgentSpec, Runner } from '../../../../../src/agents/core/models/runner.model.ts';
 import { SessionStore } from '../../../../../src/agents/core/stores/session.store.ts';
 import { fakeEventBus } from '../../../../utils/fake-event-bus.ts';
 import { requestContext } from '../../../../utils/request-context-seed.ts';
@@ -12,7 +12,7 @@ const taskRef = { taskId: 'task-1', contextId: 'context-1' };
 
 type RunTurn = (request: TurnRequest) => AsyncIterable<TurnEvent>;
 
-const agent: TurnAgent = { instructions: () => 'You answer.', tools: [], maxSteps: 4, toolsUrl: () => 'http://unused' };
+const agent: AgentSpec = { instructions: () => 'You answer.', mcpServers: [], maxSteps: 4 };
 
 /** An executor on a runner that runs every turn with `runTurn`, keeps its sessions in `sessions`, and names its answer `forecast`. */
 function executorFor(runTurn: RunTurn, sessions = new SessionStore()) {

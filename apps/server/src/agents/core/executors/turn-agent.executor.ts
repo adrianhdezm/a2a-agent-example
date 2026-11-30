@@ -4,7 +4,7 @@ import type { AgentExecutor, ExecutionEventBus, RequestContext } from '@a2a-js/s
 import { answerArtifact, partsText, statusUpdate, submittedTask } from '../helpers/a2a-message.helper.ts';
 import type { AnswerArtifact, TaskRef } from '../helpers/a2a-message.helper.ts';
 import { logger } from '../../../logger.ts';
-import type { Runner, TurnAgent } from '../models/runner.model.ts';
+import type { AgentSpec, Runner } from '../models/runner.model.ts';
 import type { SessionStore } from '../stores/session.store.ts';
 
 /** How a turn ended, as the task's final state and the text that goes with it. */
@@ -19,7 +19,7 @@ interface TurnEnd {
  */
 export interface TurnAgentOptions {
   runner: Runner;
-  agent: TurnAgent;
+  agent: AgentSpec;
   sessions: SessionStore;
   answerArtifact: AnswerArtifact;
 }
@@ -31,7 +31,7 @@ export interface TurnAgentOptions {
  */
 export class TurnAgentExecutor implements AgentExecutor {
   readonly #runner: Runner;
-  readonly #agent: TurnAgent;
+  readonly #agent: AgentSpec;
   readonly #sessions: SessionStore;
   readonly #answerArtifact: AnswerArtifact;
   readonly #running = new Map<string, AbortController>();

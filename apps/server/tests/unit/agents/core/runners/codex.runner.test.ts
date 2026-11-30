@@ -18,7 +18,7 @@ function message(text: string): ThreadEvent {
 function toolCall(input: unknown, id = 'item_1'): ThreadEvent {
   return {
     type: 'item.started',
-    item: { id, type: 'mcp_tool_call', server: 'agent', tool: 'lookup', arguments: input, status: 'in_progress' }
+    item: { id, type: 'mcp_tool_call', server: 'places', tool: 'lookup', arguments: input, status: 'in_progress' }
   };
 }
 
@@ -77,18 +77,20 @@ describe('codex.runner', () => {
   });
 
   describe('codexOptions and codexThreadOptions', () => {
-    it("passes the instructions as developer instructions, and the agent's tools as its one MCP server for the context", () => {
+    it("passes the instructions as developer instructions, and the agent's MCP servers with the listed tools and the context", () => {
       expect(codexOptions(contractAgent, 'context-1')).toEqual({
         config: {
           developer_instructions: 'You look things up.',
           project_doc_max_bytes: 0,
-          mcp_servers: { agent: { url: 'http://127.0.0.1:41241/agents/test/mcp/context-1', enabled_tools: ['lookup'] } }
+          mcp_servers: {
+            places: {
+              url: 'http://127.0.0.1:41241/mcp/places',
+              enabled_tools: ['lookup'],
+              http_headers: { 'x-a2a-context-id': 'context-1' }
+            }
+          }
         }
       });
-    });
-
-    it('configures no MCP server for an agent with no tools', () => {
-      expect(codexOptions({ ...contractAgent, tools: [] }, 'context-1').config).not.toHaveProperty('mcp_servers');
     });
 
     it('holds Codex to a read-only sandbox in an empty folder, with no network, web search or approvals', () => {

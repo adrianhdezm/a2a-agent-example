@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { Codex } from '@openai/codex-sdk';
 import type { CodexOptions, ThreadEvent, ThreadOptions, TurnOptions } from '@openai/codex-sdk';
 import { answerJsonSchema, readAnswerText, toolCallProgress } from '../helpers/answer.helper.ts';
-import type { Runner, TurnAgent } from '../models/runner.model.ts';
+import { contextHeader } from '../helpers/mcp.helper.ts';
+import type { AgentSpec, Runner } from '../models/runner.model.ts';
 import type { TurnEvent } from '../models/turn.model.ts';
 
 /** The part of a Codex SDK `Thread` a turn uses: one streamed run. */
@@ -29,9 +30,6 @@ export interface CodexRunnerOptions {
   model?: string;
   codex?: CodexFactory;
 }
-
-// The MCP server the agent's tools are reached on, as Codex's configuration names it.
-const serverName = 'agent';
 
 // The OpenAI API reads the schema in strict mode, which has no use for the draft keyword.
 const { $schema: _draft, ...outputSchema } = answerJsonSchema();
@@ -72,7 +70,7 @@ function workingDirectory(): string {
 /**
  * The thread options of every turn. Codex has no switch that removes its built-in shell, so it is held to a read-only
  * sandbox in an empty folder, with no network, no web search and nothing it may ask approval for: it works through
- * the agent's tools, which it reaches over MCP outside the sandbox.
+ * the tools on the agent's MCP servers, which it reaches over HTTP outside the sandbox.
  */
 export function codexThreadOptions(model?: string): ThreadOptions {
   return {
@@ -88,18 +86,26 @@ export function codexThreadOptions(model?: string): ThreadOptions {
 
 /**
  * The Codex client options of one turn: the instructions, dated, as developer instructions, no project docs, and the
- * agent's tools as the one MCP server, at the agent's tools URL for this conversation, limited to those tools.
+ * agent's MCP servers, each limited to the tools the spec lists and sent the turn's A2A context in a header.
  */
-export function codexOptions(agent: TurnAgent, contextId: string): CodexOptions {
-  const config: NonNullable<CodexOptions['config']> = { developer_instructions: agent.instructions(new Date()), project_doc_max_bytes: 0 };
-  if (agent.tools.length > 0) {
-    config.mcp_servers = { [serverName]: { url: agent.toolsUrl(contextId), enabled_tools: agent.tools.map(({ name }) => name) } };
-  }
-  return { config };
+export function codexOptions(agent: AgentSpec, contextId: string): CodexOptions {
+  type ConfigValue = NonNullable<CodexOptions['config']>[string];
+  const mcpServers = agent.mcpServers.map(({ name, url, tools }): [string, ConfigValue] => [
+    name,
+    { url, enabled_tools: tools, http_headers: { [contextHeader]: contextId } }
+  ]);
+  return {
+    config: {
+      developer_instructions: agent.instructions(new Date()),
+      project_doc_max_bytes: 0,
+      mcp_servers: Object.fromEntries(mcpServers)
+    }
+  };
 }
 
 /**
- * The Codex SDK as a runner: one thread run per turn, on a new thread or the session's, its tools reached over MCP.
+ * The Codex SDK as a runner: one thread run per turn, on a new thread or the session's, its tools on the agent's MCP
+ * servers.
  * Codex has no step limit of its own, so the runner counts tool calls against the agent's `maxSteps` and stops the run
  * past it.
  */

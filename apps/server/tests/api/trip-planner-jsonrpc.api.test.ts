@@ -58,7 +58,9 @@ describe('POST /agents/trip-planner/a2a/jsonrpc', () => {
     expect(task.artifacts[0]).toMatchObject({ name: 'trip-plan', parts: [{ content: { value: 'Pack sunscreen and a light jacket.' } }] });
     expect(app.turns.map(({ prompt }) => prompt)).toEqual(['Lisbon this weekend?']);
     expect(app.codexRuns[0]?.toolResults).toEqual(['Sunny, 18 to 24 °C.']);
-    expect(app.codexRuns[0]?.toolsUrl).toBe(`${app.baseUrl}/agents/trip-planner/mcp/${encodeURIComponent(task.contextId)}`);
+    expect(app.codexRuns[0]?.mcpServers).toEqual({
+      a2a: { url: `${app.baseUrl}/mcp/a2a`, enabled_tools: ['ask_weather_agent'], http_headers: { 'x-a2a-context-id': task.contextId } }
+    });
   });
 
   it('streams its call to the weather agent as progress', async () => {

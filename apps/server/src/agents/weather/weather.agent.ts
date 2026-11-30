@@ -1,17 +1,15 @@
 import { claudeRunner, createA2aAgent } from '../core/a2a-agent.ts';
 import type { A2aAgent, AgentCardBase, AgentSpec, Runner } from '../core/a2a-agent.ts';
-import { openMeteoClient } from './clients/open-meteo.client.ts';
-import type { Fetch } from './clients/open-meteo.client.ts';
 import { weatherInstructions } from './prompts/weather.prompt.ts';
-import { weatherTools } from './tools/weather.tool.ts';
 
 /** What the weather agent needs from the server that runs it. */
 export interface WeatherAgentOptions {
   /** Where the server is reached, for the card's endpoint URL. */
   baseUrl: string;
-  /** The runner on a fake SDK, and the global `fetch`, unless a test hands in its own. */
+  /** The weather MCP server's URL, where `find_city` and `get_forecast` are. */
+  weatherMcpUrl: string;
+  /** The runner on a fake SDK, unless a test hands in its own. */
   runner?: Runner;
-  fetchUrl?: Fetch;
 }
 
 const textModes = ['text/plain'];
@@ -49,11 +47,15 @@ const weatherCard: AgentCardBase = {
 };
 
 /**
- * The weather agent, ready to serve: it runs on Claude, with the `find_city` and `get_forecast` tools over Open-Meteo,
- * a prompt dated per turn, and its answer in a `forecast` artifact.
+ * The weather agent, ready to serve: it runs on Claude, with `find_city` and `get_forecast` from the weather MCP
+ * server, a prompt dated per turn, and its answer in a `forecast` artifact.
  */
-export function weatherAgent({ baseUrl, runner = claudeRunner(), fetchUrl }: WeatherAgentOptions): A2aAgent {
-  const spec: AgentSpec = { instructions: weatherInstructions, tools: weatherTools(openMeteoClient(fetchUrl)), maxSteps };
+export function weatherAgent({ baseUrl, weatherMcpUrl, runner = claudeRunner() }: WeatherAgentOptions): A2aAgent {
+  const spec: AgentSpec = {
+    instructions: weatherInstructions,
+    mcpServers: [{ name: 'weather', url: weatherMcpUrl, tools: ['find_city', 'get_forecast'] }],
+    maxSteps
+  };
   return createA2aAgent(
     {
       id: 'weather',

@@ -1,16 +1,15 @@
-import { askAgentTool, codexRunner, createA2aAgent } from '../core/a2a-agent.ts';
-import type { A2aAgent, AgentCardBase, AgentSpec, ConnectAgent, Runner } from '../core/a2a-agent.ts';
+import { codexRunner, createA2aAgent } from '../core/a2a-agent.ts';
+import type { A2aAgent, AgentCardBase, AgentSpec, Runner } from '../core/a2a-agent.ts';
 import { tripPlannerInstructions } from './prompts/trip-planner.prompt.ts';
 
 /** What the trip planner needs from the server that runs it. */
 export interface TripPlannerAgentOptions {
   /** Where the server is reached, for the card's endpoint URL. */
   baseUrl: string;
-  /** The A2A URL of the weather agent it asks. */
-  weatherAgentUrl: string;
-  /** The runner on a fake SDK, and the A2A SDK's client, unless a test hands in its own. */
+  /** The A2A MCP server's URL, where `ask_weather_agent` is. */
+  a2aMcpUrl: string;
+  /** The runner on a fake SDK, unless a test hands in its own. */
   runner?: Runner;
-  connect?: ConnectAgent;
 }
 
 const textModes = ['text/plain'];
@@ -48,18 +47,15 @@ const tripPlannerCard: AgentCardBase = {
 };
 
 /**
- * The trip planner, ready to serve: it runs on Codex, with one tool, `ask_weather_agent`, which asks the weather agent
- * over A2A, instructions dated per turn, and its answer in a `trip-plan` artifact.
+ * The trip planner, ready to serve: it runs on Codex, with one tool, `ask_weather_agent` from the A2A MCP server,
+ * which asks the weather agent over A2A; instructions dated per turn, and its answer in a `trip-plan` artifact.
  */
-export function tripPlannerAgent({ baseUrl, weatherAgentUrl, runner = codexRunner(), connect }: TripPlannerAgentOptions): A2aAgent {
-  const askWeather = askAgentTool({
-    name: 'ask_weather_agent',
-    agentName: 'Weather Agent',
-    knows: 'the weather now and for the next 7 days anywhere in the world',
-    url: weatherAgentUrl,
-    connect
-  });
-  const spec: AgentSpec = { instructions: tripPlannerInstructions, tools: [askWeather], maxSteps };
+export function tripPlannerAgent({ baseUrl, a2aMcpUrl, runner = codexRunner() }: TripPlannerAgentOptions): A2aAgent {
+  const spec: AgentSpec = {
+    instructions: tripPlannerInstructions,
+    mcpServers: [{ name: 'a2a', url: a2aMcpUrl, tools: ['ask_weather_agent'] }],
+    maxSteps
+  };
   return createA2aAgent(
     {
       id: 'trip-planner',

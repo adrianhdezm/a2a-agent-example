@@ -1,6 +1,5 @@
 import type { AgentCard } from '@a2a-js/sdk';
 import type { DefaultRequestHandler } from '@a2a-js/sdk/server';
-import type { ToolsMcpHandler } from '../handlers/tools-mcp.handler.ts';
 import type { AnswerArtifact } from '../helpers/a2a-message.helper.ts';
 import type { AgentSpec, Runner } from './runner.model.ts';
 
@@ -23,14 +22,13 @@ export interface AgentDefinition {
 }
 
 /**
- * An agent ready to serve: its card, the A2A SDK's request handler for it, its tools over MCP, the paths to mount the
- * three at (the tools under `<mcp>/<contextId>`), and the URL an A2A client is given to reach it, under which its card
- * is found at `.well-known/agent-card.json`.
+ * An agent ready to serve: its card, the A2A SDK's request handler for it, the paths to mount its card and JSON-RPC
+ * endpoint at, and the URL an A2A client is given to reach it, under which its card is found at
+ * `.well-known/agent-card.json`.
  */
 export interface A2aAgent {
   card: AgentCard;
   requestHandler: DefaultRequestHandler;
-  toolsHandler: ToolsMcpHandler;
-  paths: { card: string; jsonRpc: string; mcp: string };
+  paths: { card: string; jsonRpc: string };
   url: string;
 }
