@@ -1,5 +1,5 @@
-import type { Forecast, Place } from '../models/weather.model.ts';
-import { describeWeatherCode } from './weather-code.helper.ts';
+import type { Forecast, Place } from './weather.ts';
+import { describeWeatherCode } from './weather-codes.ts';
 
 /** One line per place, with what tells places of the same name apart and the coordinates to forecast. */
 export function formatPlaces(name: string, places: readonly Place[]): string {

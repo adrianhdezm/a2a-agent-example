@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatForecast, formatPlaces } from '../../../../../src/mcp/weather/helpers/weather-format.helper.ts';
-import type { Forecast, Place } from '../../../../../src/mcp/weather/models/weather.model.ts';
+import { formatForecast, formatPlaces } from '../src/format.ts';
+import type { Forecast, Place } from '../src/weather.ts';
 
 const lisbon: Place = {
   name: 'Lisbon',

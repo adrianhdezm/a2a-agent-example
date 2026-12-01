@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { OpenMeteoError } from '../models/weather.model.ts';
-import type { DailyWeather, Place, WeatherService } from '../models/weather.model.ts';
+import { OpenMeteoError } from './weather.ts';
+import type { DailyWeather, Place, WeatherService } from './weather.ts';
 
 export type Fetch = (url: string) => Promise<Response>;
 

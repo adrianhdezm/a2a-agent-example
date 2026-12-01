@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPort } from '../../../src/helpers/config.helper.ts';
+import { readPort, readUrl } from '../../../src/helpers/config.helper.ts';
 import { ConfigError } from '../../../src/models/config.model.ts';
 
 describe('config.helper', () => {
@@ -13,5 +13,17 @@ describe('config.helper', () => {
 
   it.each(['forty', '4.5', '0', '70000'])('rejects the port %j', (port) => {
     expect(() => readPort({ PORT: port })).toThrow(ConfigError);
+  });
+
+  describe('readUrl', () => {
+    it('reads an http or https URL', () => {
+      expect(readUrl({ WEATHER_MCP_URL: 'http://localhost:41242/mcp' }, 'WEATHER_MCP_URL')).toBe('http://localhost:41242/mcp');
+    });
+
+    it.each([undefined, '', 'localhost:41242/mcp', 'ftp://localhost/mcp'])('throws a ConfigError naming the variable for %j', (value) => {
+      expect(() => readUrl({ WEATHER_MCP_URL: value }, 'WEATHER_MCP_URL')).toThrow(
+        expect.objectContaining({ name: 'ConfigError', variable: 'WEATHER_MCP_URL' })
+      );
+    });
   });
 });

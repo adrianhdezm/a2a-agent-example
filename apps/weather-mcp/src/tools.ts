@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import { textResult } from '../../core/mcp-server.ts';
-import type { McpServer } from '../../core/mcp-server.ts';
-import { formatForecast, formatPlaces } from '../helpers/weather-format.helper.ts';
-import type { WeatherService } from '../models/weather.model.ts';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { formatForecast, formatPlaces } from './format.ts';
+import type { WeatherService } from './weather.ts';
+
+/** A tool's text as an MCP result. A tool reports a failure by throwing: the MCP SDK hands its message to the model. */
+function textResult(text: string) {
+  return { content: [{ type: 'text' as const, text }] };
+}
 
 /**
  * Registers `find_city` (the places matching a name, so the model can pick one or ask which one the user means) and

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatForecast, formatPlaces } from '../../../../../src/mcp/weather/helpers/weather-format.helper.ts';
-import { OpenMeteoError } from '../../../../../src/mcp/weather/models/weather.model.ts';
-import type { Forecast, Place, WeatherService } from '../../../../../src/mcp/weather/models/weather.model.ts';
-import { registerWeatherTools } from '../../../../../src/mcp/weather/tools/weather.tool.ts';
-import { connectTools } from '../../../../utils/mcp-client.ts';
+import { formatForecast, formatPlaces } from '../src/format.ts';
+import { OpenMeteoError } from '../src/weather.ts';
+import type { Forecast, Place, WeatherService } from '../src/weather.ts';
+import { registerWeatherTools } from '../src/tools.ts';
+import { connectTools } from './utils/mcp-client.ts';
 
 const lisbon: Place = {
   name: 'Lisbon',

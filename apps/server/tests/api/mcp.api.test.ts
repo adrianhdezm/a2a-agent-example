@@ -22,26 +22,6 @@ describe('POST /mcp/<id>', () => {
     await app.close();
   });
 
-  it('serves the weather tools at /mcp/weather, with the input schema the model reads', async () => {
-    const client = await mcpClient(`${app.baseUrl}/mcp/weather`);
-
-    const { tools } = await client.listTools();
-    await client.close();
-
-    expect(tools.map(({ name }) => name)).toEqual(['find_city', 'get_forecast']);
-    expect(tools[0]?.inputSchema).toMatchObject({ type: 'object', properties: { name: { type: 'string' } }, required: ['name'] });
-  });
-
-  it("answers a tool's failure as a failed call the model can explain", async () => {
-    const client = await mcpClient(`${app.baseUrl}/mcp/weather`);
-
-    const result = await client.callTool({ name: 'find_city', arguments: { name: 'Lisbon' } });
-    await client.close();
-
-    // Open-Meteo is not reached in the API tests: the fake fetch fails, and the client reports it as Open-Meteo's error.
-    expect(result).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('Open-Meteo') as unknown }] });
-  });
-
   it('serves one ask tool per A2A agent at /mcp/a2a, described from its card', async () => {
     const client = await mcpClient(`${app.baseUrl}/mcp/a2a`, { 'x-a2a-context-id': 'context-1' });
 
