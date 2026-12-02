@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { toolDescription } from '../src/describe.ts';
-import { card } from './utils/fake-a2a.ts';
+import { toolDescription } from '../../../src/helpers/tool-description.helper.ts';
+import { card } from '../../utils/fake-a2a.ts';
 
-describe('toolDescription', () => {
+describe('tool-description.helper', () => {
   it("describes asking the agent from its card's name, description and skills", () => {
     const weather = card('Weather Agent', 'Answers questions about the weather.', [
       { name: 'Weather forecast', description: 'A daily forecast for a city.', examples: ['Lisbon tomorrow?'] }

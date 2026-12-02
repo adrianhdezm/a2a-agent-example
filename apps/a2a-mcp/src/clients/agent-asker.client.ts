@@ -2,8 +2,8 @@ import { Role, TaskState } from '@a2a-js/sdk';
 import type { AgentCard, SendMessageRequest, StreamResponse } from '@a2a-js/sdk';
 import { ClientFactory } from '@a2a-js/sdk/client';
 import type { Client } from '@a2a-js/sdk/client';
-import { partsText, textPart } from './a2a-parts.ts';
-import type { KnownAgent } from './agent-store.ts';
+import { partsText, textPart } from '../helpers/a2a-part.helper.ts';
+import type { Agent } from '../models/agent.model.ts';
 
 /** Connects to an A2A agent from its card: the A2A SDK's client, unless a test hands in its own. */
 export type ConnectAgent = (card: AgentCard) => Promise<Pick<Client, 'sendMessageStream' | 'cancelTask'>>;
@@ -89,9 +89,9 @@ export class AgentAsker {
    * Asks `agent` one question in the caller conversation `conversation`, and answers with the text the model reads: the
    * agent's answer, or its question and how to answer it. A failure is thrown, for the MCP SDK to report as a failed call.
    */
-  async ask(agent: KnownAgent, text: string, conversation: string, signal: AbortSignal): Promise<string> {
+  async ask(agent: Agent, text: string, conversation: string, signal: AbortSignal): Promise<string> {
     const other = await this.#client(agent);
-    const key = `${agent.url}\n${conversation}`;
+    const key = `${agent.id}\n${conversation}`;
     const waiting = this.#conversations.get(key);
     const seen: Seen = { contextId: waiting?.contextId ?? '', taskId: '', answer: '' };
     const stream = other.sendMessageStream(question(text, waiting), { signal });
@@ -119,12 +119,22 @@ export class AgentAsker {
     throw new Error(`${agent.card.name} could not answer: ${why}`);
   }
 
+  /** Drops what is kept for an agent that was removed: its client and its conversations. */
+  forget(agentId: string): void {
+    this.#clients.delete(agentId);
+    for (const key of this.#conversations.keys()) {
+      if (key.startsWith(`${agentId}\n`)) {
+        this.#conversations.delete(key);
+      }
+    }
+  }
+
   // Connected on the first question, not before, and again when the card changed (a new endpoint, say).
-  #client(agent: KnownAgent): ReturnType<ConnectAgent> {
-    let entry = this.#clients.get(agent.url);
+  #client(agent: Agent): ReturnType<ConnectAgent> {
+    let entry = this.#clients.get(agent.id);
     if (entry?.card !== agent.card) {
       entry = { card: agent.card, client: this.#connect(agent.card) };
-      this.#clients.set(agent.url, entry);
+      this.#clients.set(agent.id, entry);
     }
     return entry.client;
   }

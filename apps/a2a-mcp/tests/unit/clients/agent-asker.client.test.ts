@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AgentAsker } from '../src/ask-agent.ts';
-import type { ConnectAgent } from '../src/ask-agent.ts';
-import type { KnownAgent } from '../src/agent-store.ts';
-import { TaskState, artifact, card, contextId, fakeAgents, status, task } from './utils/fake-a2a.ts';
+import { AgentAsker } from '../../../src/clients/agent-asker.client.ts';
+import type { ConnectAgent } from '../../../src/clients/agent-asker.client.ts';
+import { TaskState, agent, artifact, card, contextId, fakeAgents, status, task } from '../../utils/fake-a2a.ts';
 
-const weather: KnownAgent = { url: 'http://weather/', card: card('Weather Agent'), toolName: 'ask_weather_agent' };
+const weather = agent('Weather Agent');
 const live = () => new AbortController().signal;
 
 describe('AgentAsker', () => {
@@ -71,7 +70,7 @@ describe('AgentAsker', () => {
       [task('t3'), status('t3', TaskState.TASK_STATE_COMPLETED)]
     ]);
     const asker = new AgentAsker(agents.connect);
-    const other: KnownAgent = { url: 'http://other/', card: card('Other Agent'), toolName: 'ask_other_agent' };
+    const other = agent('Other Agent');
 
     await asker.ask(weather, 'Lisbon?', 'trip-1', live());
     await asker.ask(weather, 'Rome?', 'trip-2', live());
@@ -114,5 +113,20 @@ describe('AgentAsker', () => {
 
     await expect(new AgentAsker(connect).ask(weather, 'Lisbon?', 'trip-1', caller.signal)).rejects.toThrow();
     expect(agents.cancelled).toEqual(['t1']);
+  });
+
+  it('forgets a removed agent: its next question starts a conversation of its own', async () => {
+    const agents = fakeAgents([
+      [task('t1'), status('t1', TaskState.TASK_STATE_INPUT_REQUIRED, 'Which Springfield?')],
+      [task('t2'), status('t2', TaskState.TASK_STATE_COMPLETED)]
+    ]);
+    const asker = new AgentAsker(agents.connect);
+
+    await asker.ask(weather, 'Springfield on Monday?', 'trip-1', live());
+    asker.forget(weather.id);
+    await asker.ask(weather, 'Illinois', 'trip-1', live());
+
+    expect(agents.sent[1]?.message).toMatchObject({ contextId: '', taskId: '' });
+    expect(agents.connected).toHaveLength(2);
   });
 });

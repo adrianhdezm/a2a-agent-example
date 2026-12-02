@@ -1,6 +1,8 @@
 import { TaskState } from '@a2a-js/sdk';
 import type { AgentCard, SendMessageRequest, StreamResponse } from '@a2a-js/sdk';
-import type { ConnectAgent } from '../../src/ask-agent.ts';
+import type { ConnectAgent } from '../../src/clients/agent-asker.client.ts';
+import { toolNameFor } from '../../src/helpers/tool-name.helper.ts';
+import type { Agent } from '../../src/models/agent.model.ts';
 
 export { TaskState };
 
@@ -9,6 +11,12 @@ export const contextId = 'weather-ctx';
 /** A card with what the gateway reads: a name, a description and skills. */
 export function card(name: string, description = `${name} answers questions.`, skills: AgentCard['skills'] = []): AgentCard {
   return { name, description, skills } as unknown as AgentCard;
+}
+
+/** A registered agent with a card named `name`, as the store hands it out. */
+export function agent(name: string, url = `http://${toolNameFor(name)}/`): Agent {
+  const registeredAt = new Date('2026-12-01T10:00:00.000Z');
+  return { id: crypto.randomUUID(), url, toolName: toolNameFor(name), card: card(name), registeredAt, cardReadAt: registeredAt };
 }
 
 function text(value: string) {
