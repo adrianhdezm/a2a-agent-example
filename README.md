@@ -1,9 +1,9 @@
 # a2a-agent-example
 
-Two agents served over [A2A 1.0](https://a2a-protocol.org/v1.0.0/specification/) with [`@a2a-js/sdk`](https://github.com/a2aproject/a2a-js), on either of two agent SDKs, the [MCP](https://modelcontextprotocol.io) servers that hold their tools, and an interactive command line to talk to them, as three apps:
+Two agents served over [A2A 1.0](https://a2a-protocol.org/v1.0.0/specification/) with [`@a2a-js/sdk`](https://github.com/a2aproject/a2a-js), on either of two agent SDKs, the [MCP](https://modelcontextprotocol.io) servers that hold their tools, and an interactive command line to talk to them, as four apps:
 
 - a **weather agent**, which uses `find_city` and `get_forecast` from the **weather MCP server**, over [Open-Meteo](https://open-meteo.com). The weather MCP server is an app of its own, `apps/weather-mcp`, run in its own process, which any MCP client can use;
-- a **trip planner**, which uses `ask_weather_agent` from the **A2A MCP server**: a tool that asks the weather agent over A2A, as any A2A client would. It is tied to the agents, so it runs inside the server.
+- a **trip planner**, which uses `ask_weather_agent` from the **A2A MCP gateway**, `apps/a2a-mcp`, an app of its own too. The gateway is given A2A agent URLs, reads each agent's card, and offers one `ask_<agent>` tool per agent, named and described from the card; the tool asks the agent over A2A, as any A2A client would. It works for any published A2A agent, not only ours, and for any MCP client, not only our agents.
 
 Agents define no tools. An agent names the MCP servers it uses and the tools on them it may call, and its runner connects the model to those servers over HTTP. Every tool call, on either SDK, is an MCP call to one of these servers.
 
@@ -14,7 +14,7 @@ It follows the shape of the a2a-js [`movie-agent`](https://github.com/a2aproject
 What it shows of A2A:
 
 - **An Agent Card per agent**, at `/agents/weather/.well-known/agent-card.json` and `/agents/trip-planner/.well-known/agent-card.json`, each with one JSON-RPC interface and one skill.
-- **An agent calling an agent**: the trip planner's `ask_weather_agent` tool, on the A2A MCP server, is an A2A client of the weather agent.
+- **An agent calling an agent**: the trip planner's `ask_weather_agent` tool, on the A2A MCP gateway, is an A2A client of the weather agent, found from its card.
 - **Streaming**: the agent's tool calls arrive as `TASK_STATE_WORKING` updates while it works.
 - **`input-required`**: when the question is ambiguous ("Springfield?"), the agent asks back, and the answer continues the same task. Through the trip planner, the weather agent's question reaches you, and your answer continues the weather agent's task.
 - **Multi-turn conversations**: every message in a `contextId` resumes the same SDK session (a Claude session or a Codex thread), so the agent remembers what was said.
@@ -39,7 +39,7 @@ Each agent names its runner in its entry point: `weatherAgent` runs on `claudeRu
 | `claude` | the way Claude Code does on this machine; or `ANTHROPIC_API_KEY` in `.env`                                                     | optional: a Claude model id, as `claudeRunner({ model })` |
 | `codex`  | the way the Codex CLI installed with the SDK does: `codex login` (`pnpm --filter server exec codex login`); or `CODEX_API_KEY` | optional: an OpenAI model id, as `codexRunner({ model })` |
 
-`.env.example` runs the weather MCP server on `WEATHER_MCP_PORT` (41242), and gives the server its URL as `WEATHER_MCP_URL`. Then start the weather MCP server and the server, with both agents, together:
+`.env.example` runs the weather MCP server on `WEATHER_MCP_PORT` (41242) and the A2A MCP gateway on `A2A_MCP_PORT` (41243), gives the server their URLs as `WEATHER_MCP_URL` and `A2A_MCP_URL`, and gives the gateway the agents to offer as `A2A_AGENT_URLS` (the weather agent's URL; add any other A2A agent's, separated by commas or spaces). Then start the two MCP servers and the server, with both agents, together:
 
 ```bash
 pnpm dev
@@ -142,16 +142,16 @@ What each runner does to keep that contract:
 | **Step limit** | the SDK's `maxTurns`                                              | the runner counts tool calls and stops the run, since Codex has no limit of its own               |
 | **Built-ins**  | `tools: []`, `settingSources: []`                                 | read-only sandbox in an empty folder, no network or web search (its shell cannot be switched off) |
 
-When the trip planner calls `ask_weather_agent`, Codex sends the call to the A2A MCP server at `/mcp/a2a`. The tool sends the question to the weather agent over A2A and hands its answer back to the model. If the weather agent asks back ("Which Springfield?"), the tool hands back its question, and the model asks you. Your answer comes in the same `contextId`, so the next call carries the same `x-a2a-context-id` header; the model calls the tool again, and the tool sends the answer in the weather agent's waiting task, so the weather agent carries on where it stopped. Each A2A context keeps its own conversation with the weather agent.
+When the trip planner calls `ask_weather_agent`, Codex sends the call to the A2A MCP gateway. The gateway's tool was named from the weather agent's card (`ask_` and the card's name), which it read from the URL in `A2A_AGENT_URLS` and keeps fresh. It sends the question to the weather agent over A2A and hands its answer back to the model. If the weather agent asks back ("Which Springfield?"), the tool hands back its question, and the model asks you. Your answer comes in the same `contextId`, so the next call carries the same `x-a2a-context-id` header; the model calls the tool again, and the gateway sends the answer in the weather agent's waiting task, so the weather agent carries on where it stopped. Each caller conversation keeps its own conversation with each agent; a client that sends no header gets one per MCP session.
 
 ## Layout
 
-A pnpm workspace. The two apps meet only over A2A and never import each other.
+A pnpm workspace. The apps meet only over A2A and MCP and never import each other.
 
 ```text
-apps/server/src          the server: an Express app, the agents it serves, and the MCP servers that hold their tools
-  server.ts              composition root: configuration (PORT, WEATHER_MCP_URL), the two agents, the A2A MCP server, the listener
-  app.ts                 createApp(context): logging, /health, each agent's A2A card and JSON-RPC endpoint, each MCP server, 404 and errors
+apps/server/src          the server: an Express app, and the agents it serves
+  server.ts              composition root: configuration (PORT, WEATHER_MCP_URL, A2A_MCP_URL), the two agents, the listener
+  app.ts                 createApp(context): logging, /health, each agent's A2A card and JSON-RPC endpoint, 404 and errors
   controllers/           health.controller.ts
   middlewares/           not-found and error handlers
   models/, helpers/      AppContext, configuration
@@ -168,19 +168,19 @@ apps/server/src          the server: an Express app, the agents it serves, and t
     trip-planner/        the trip planner
       trip-planner.agent.ts  its entry point: tripPlannerAgent(options), on codexRunner(), using ask_weather_agent
       prompts/           trip-planner.prompt.ts: the instructions
-  mcp/
-    core/                what every MCP server shares
-      mcp-server.ts      its entry point: createMcpServer, a stateless MCP server at /mcp/<id>, told the request's A2A context
-    a2a/                 the A2A MCP server, at /mcp/a2a
-      a2a.mcp.ts         its entry point: a2aMcpServer(options), one ask_<id> tool per A2A agent it is given
-      tools/             ask-agent.tool.ts: asks one A2A agent, one conversation per A2A context
-      helpers/           A2A text parts
 apps/weather-mcp/src     the weather MCP server, in a process of its own, at /mcp on WEATHER_MCP_PORT
   main.ts                entry point: the port, the HTTP server
   http.ts                the tools over MCP, stateless, at /mcp
   tools.ts               find_city and get_forecast
   open-meteo.ts          the Open-Meteo client
   weather.ts, format.ts, weather-codes.ts   places and forecasts, formatting, weather codes
+apps/a2a-mcp/src         the A2A MCP gateway, in a process of its own, at /mcp on A2A_MCP_PORT
+  main.ts                entry point: the port, the agent URLs, the HTTP server
+  http.ts                MCP at /mcp, one session per client, one ask_<agent> tool per agent
+  agent-store.ts         the agent URLs; each card read, cached and refreshed as the source of truth
+  tool-names.ts          ask_ and the card's name, unique
+  describe.ts            the tool's description, from the card's description and skills
+  ask-agent.ts           AgentAsker: asks over A2A, one conversation per caller conversation and agent
 apps/client/src          the A2A terminal client
   main.ts                entry point: flags, connection, the read loop
   args.ts                flags and usage
@@ -192,7 +192,7 @@ apps/client/src          the A2A terminal client
 tooling/                 the shared tsconfig and ESLint config
 ```
 
-The Express app, the agents and the MCP servers are kept apart, and lint enforces it: the app reaches an agent or an MCP server only through its entry point, nothing in `agents/` or `mcp/` imports Express, each part's `core/` imports none of its members, a member reaches core only through its entry point, and agents and MCP servers never import each other: an agent reaches its tools at the MCP servers' URLs, and the A2A MCP server reaches the weather agent at its A2A URL, all handed in by `server.ts`. [`coding-conventions.md`](coding-conventions.md) says what each block may hold, and how to add an agent or a new kind of code.
+The Express app and the agents are kept apart, and lint enforces it: the app reaches an agent only through its entry point, nothing in `agents/` imports Express, `core/` imports no agent, an agent reaches core only through `core/a2a-agent.ts`, and agents never import each other. Every tool is in an MCP app the server knows only by URL, and an agent reaches another agent only through the A2A MCP gateway. [`coding-conventions.md`](coding-conventions.md) says what each block may hold, and how to add an agent or a new kind of code.
 
 ## Checks
 
@@ -204,12 +204,13 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm format:check
 pnpm test:integration
 ```
 
-`pnpm test` runs the unit tests of every package, the weather MCP server's included; `pnpm test:integration` drives the server's endpoints over HTTP. Neither calls a model or Open-Meteo: the tests run on recorded samples and fakes. The runner contract (`tests/unit/agents/core/runners/runner-contract.ts`) plays the same turns on both runners, each through a fake of its SDK. The MCP tools are tested through an in-memory MCP client, as a runner's SDK calls them. The API tests run the trip planner on a fake Codex that calls the MCP servers over HTTP as the Codex CLI does, so `ask_weather_agent` really runs and reaches the weather agent over HTTP.
+`pnpm test` runs the unit tests of every package, the MCP apps' included; `pnpm test:integration` drives the server's endpoints over HTTP. Neither calls a model or Open-Meteo: the tests run on recorded samples and fakes. The runner contract (`tests/unit/agents/core/runners/runner-contract.ts`) plays the same turns on both runners, each through a fake of its SDK. The MCP apps test their tools through a real MCP client over HTTP; the gateway does so against fake A2A agents, follow-up answers included. The server's API tests run the trip planner on a fake Codex that calls a stand-in for the gateway over HTTP, as the Codex CLI does.
 
 ## Notes
 
 - **Open-Meteo's free API is rate-limited per IP.** When it refuses a request, the agent says so instead of guessing; try again later, or see Open-Meteo's terms for heavier use.
 - **Behind an HTTPS proxy**, start the agent with `NODE_USE_ENV_PROXY=1`, since Node's built-in `fetch` does not read `HTTPS_PROXY` otherwise.
-- **Everything is in memory**: tasks, the `contextId` to SDK session maps and the trip planner's weather conversations are lost when the server restarts. Claude and Codex keep their own sessions on disk (`~/.claude`, `~/.codex/sessions`).
+- **Everything is in memory**: tasks and the `contextId` to SDK session maps are lost when the server restarts, and the gateway's conversations and cards when it does. Claude and Codex keep their own sessions on disk (`~/.claude`, `~/.codex/sessions`).
 - **Codex reads the machine's Codex config**: unlike the Claude runner, which loads none of the machine's settings, the Codex CLI reads `~/.codex/config.toml`. MCP servers configured there would reach an agent on Codex, so keep them out of the config on a machine that serves it.
-- **No authentication**: anyone who can reach the server runs the models on your credentials through it, and calls the tools on the MCP servers directly. Keep it on localhost.
+- **No authentication**: anyone who can reach the server runs the models on your credentials through it, and calls the tools on the MCP servers directly, the gateway's included. Keep it on localhost.
+- **A card's text reaches the model**: the gateway builds each tool's description from the agent's card, so whoever publishes an agent writes what the model reads about it (capped at 1,500 characters). Only list agents you trust in `A2A_AGENT_URLS`. Agents whose cards require authentication are not supported yet.

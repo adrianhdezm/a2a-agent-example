@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { tripPlannerAgent } from '../../../../src/agents/trip-planner/trip-planner.agent.ts';
 
 describe('tripPlannerAgent', () => {
-  const agent = tripPlannerAgent({ baseUrl: 'http://localhost:41241', a2aMcpUrl: 'http://localhost:41241/mcp/a2a' });
+  const agent = tripPlannerAgent({ baseUrl: 'http://localhost:41241', a2aMcpUrl: 'http://localhost:41243/mcp' });
 
   it('serves a card with one JSON-RPC interface under /agents/trip-planner/, streaming and no push notifications', () => {
     expect(agent.card.name).toBe('Trip Planner');

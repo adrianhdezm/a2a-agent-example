@@ -6,7 +6,7 @@ import { tripPlannerInstructions } from './prompts/trip-planner.prompt.ts';
 export interface TripPlannerAgentOptions {
   /** Where the server is reached, for the card's endpoint URL. */
   baseUrl: string;
-  /** The A2A MCP server's URL, where `ask_weather_agent` is. */
+  /** The A2A MCP gateway's URL (apps/a2a-mcp), where `ask_weather_agent` is, named from the weather agent's card. */
   a2aMcpUrl: string;
   /** The runner on a fake SDK, unless a test hands in its own. */
   runner?: Runner;
@@ -47,7 +47,7 @@ const tripPlannerCard: AgentCardBase = {
 };
 
 /**
- * The trip planner, ready to serve: it runs on Codex, with one tool, `ask_weather_agent` from the A2A MCP server,
+ * The trip planner, ready to serve: it runs on Codex, with one tool, `ask_weather_agent` from the A2A MCP gateway,
  * which asks the weather agent over A2A; instructions dated per turn, and its answer in a `trip-plan` artifact.
  */
 export function tripPlannerAgent({ baseUrl, a2aMcpUrl, runner = codexRunner() }: TripPlannerAgentOptions): A2aAgent {

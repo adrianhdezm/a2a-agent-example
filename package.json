@@ -1,7 +1,7 @@
 {
   "name": "a2a-agent-example",
   "version": "0.0.0",
-  "description": "A weather agent and a trip planner that asks it, served over A2A 1.0, each on the Claude Agent SDK or the Codex SDK, a weather MCP server, and an interactive A2A command-line client.",
+  "description": "A weather agent and a trip planner that asks it, served over A2A 1.0, each on the Claude Agent SDK or the Codex SDK, a weather MCP server, an A2A-to-MCP gateway, and an interactive A2A command-line client.",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -9,8 +9,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter server --filter weather-mcp --parallel dev",
-    "start": "pnpm --filter server --filter weather-mcp --parallel start",
+    "dev": "pnpm --filter server --filter weather-mcp --filter a2a-mcp --parallel dev",
+    "start": "pnpm --filter server --filter weather-mcp --filter a2a-mcp --parallel start",
     "cli": "pnpm --filter client start",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
