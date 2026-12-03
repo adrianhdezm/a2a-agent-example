@@ -19,6 +19,9 @@ function agentImports(...patterns) {
   return { 'no-restricted-imports': ['error', { paths: expressSide.paths, patterns: [...expressSide.patterns, ...patterns] }] };
 }
 
+const coreOnly = 'core serves every agent, so it imports none of them.';
+const throughEntry = 'An agent imports core only through core/a2a-agent.ts, and never another agent.';
+
 export default [
   ...config({ tsconfigRootDir: import.meta.dirname }),
   {
@@ -36,7 +39,7 @@ export default [
         {
           patterns: [
             {
-              regex: String.raw`(^|/)agents/(?![^/]+/[^/]+\.agent\.ts$)`,
+              regex: String.raw`^(\.{1,2}/)+agents/(?![^/]+/[^/]+\.agent\.ts$)`,
               message: 'The app reaches an agent only through its <name>.agent.ts, which hands back everything needed to serve it.'
             }
           ]
@@ -44,35 +47,20 @@ export default [
       ]
     }
   },
-  {
-    files: ['src/agents/**/*.ts'],
-    rules: agentImports()
-  },
-  {
-    // core serves every agent, so it imports none: from core/<block>/, nothing under ../../ but the shared logger.
-    files: ['src/agents/core/**/*.ts'],
-    rules: agentImports({ regex: String.raw`^\.\./\.\./(?!\.\./)`, message: 'core serves every agent, so it imports none of them.' })
-  },
-  {
-    // core's entry point sits one level up, so the same rule reads one level shallower.
-    files: ['src/agents/core/*.ts'],
-    rules: agentImports({ regex: String.raw`^\.\./(?!\.\./)`, message: 'core serves every agent, so it imports none of them.' })
-  },
+  { files: ['src/agents/**/*.ts'], rules: agentImports() },
+  // core serves every agent, so it imports none: from core/<block>/, nothing under ../../ but the shared logger.
+  { files: ['src/agents/core/**/*.ts'], rules: agentImports({ regex: String.raw`^\.\./\.\./(?!\.\./)`, message: coreOnly }) },
+  // core's entry point sits one level up, so the same rule reads one level shallower.
+  { files: ['src/agents/core/*.ts'], rules: agentImports({ regex: String.raw`^\.\./(?!\.\./)`, message: coreOnly }) },
   {
     // An agent imports itself and core's entry point, a2a-agent.ts: never core's insides, never another agent.
     files: ['src/agents/*/*/**/*.ts'],
     ignores: ['src/agents/core/**'],
-    rules: agentImports({
-      regex: String.raw`^\.\./\.\./(?!core/a2a-agent\.ts$|\.\./)`,
-      message: 'An agent imports core only through core/a2a-agent.ts, and never another agent.'
-    })
+    rules: agentImports({ regex: String.raw`^\.\./\.\./(?!core/a2a-agent\.ts$|\.\./)`, message: throughEntry })
   },
   {
     files: ['src/agents/*/*.ts'],
     ignores: ['src/agents/core/**'],
-    rules: agentImports({
-      regex: String.raw`^\.\./(?!core/a2a-agent\.ts$|\.\./)`,
-      message: 'An agent imports core only through core/a2a-agent.ts, and never another agent.'
-    })
+    rules: agentImports({ regex: String.raw`^\.\./(?!core/a2a-agent\.ts$|\.\./)`, message: throughEntry })
   }
 ];
